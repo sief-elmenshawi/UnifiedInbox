@@ -176,6 +176,11 @@ public sealed class AuthFlowTests(ApiFactory factory)
 
         var agentSession = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
 
+        // The temporary password is a ticket to the change form, not to the inbox: every other
+        // endpoint refuses the token until the password is replaced.
+        var blocked = await agentSession.Client.Http.GetAsync("/api/agents/me");
+        blocked.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
         var wrongCurrent = await agentSession.Client.PostAsync(
             "/api/auth/change-password",
             new ChangePasswordRequest("not_the_temporary_password1!", chosen));
@@ -190,6 +195,11 @@ public sealed class AuthFlowTests(ApiFactory factory)
             "/api/auth/change-password",
             new ChangePasswordRequest(agent.TemporaryPassword, chosen));
         change.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // The token the temporary password was used with is dead too: the flag it carries no longer
+        // matches the account, so only a fresh login works from here.
+        var oldToken = await agentSession.Client.Http.GetAsync("/api/agents/me");
+        oldToken.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         var oldPassword = await ApiClient.Anonymous(factory).PostAsync("/api/auth/login", new LoginRequest(agent.Email, agent.TemporaryPassword));
         oldPassword.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -238,6 +248,29 @@ public sealed class AuthFlowTests(ApiFactory factory)
         refresh.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         (await AgentScenarios.ActivateAsync(admin.Client, agent.Id)).Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task A_refresh_token_used_twice_at_the_same_time_rotates_once()
+    {
+        var session = await ApiClient.LoginAsAdminAsync(factory);
+
+        // Two requests carrying the same refresh token, started together: the rotation claim is
+        // atomic, so exactly one of them can win and the loser is answered as reuse.
+        var first = ApiClient.Anonymous(factory).PostAsync(
+            "/api/auth/refresh", new RefreshRequest(session.Tokens.RefreshToken));
+        var second = ApiClient.Anonymous(factory).PostAsync(
+            "/api/auth/refresh", new RefreshRequest(session.Tokens.RefreshToken));
+
+        var responses = await Task.WhenAll(first, second);
+
+        responses.Count(x => x.StatusCode == HttpStatusCode.OK).Should().Be(1);
+        responses.Count(x => x.StatusCode == HttpStatusCode.Unauthorized).Should().Be(1);
+
+        // Reuse revokes the whole family, so the original token is dead no matter which call won.
+        var replay = await ApiClient.Anonymous(factory).PostAsync(
+            "/api/auth/refresh", new RefreshRequest(session.Tokens.RefreshToken));
+        replay.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     private static string MintToken(Guid agentId, string role, string signingKey)

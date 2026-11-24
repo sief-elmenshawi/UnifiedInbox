@@ -940,8 +940,29 @@ return Result.Success(response);
             ? null
             : message.Text;
 
-        // The previous attempt's reason describes an outcome that is about to be replaced; leaving
-        // it set would explain a status the message no longer has.
+        // Claim the retry atomically, now that every guard has passed and only the send is left.
+        // Two retries fired together would otherwise both reach the provider and the customer would
+        // receive the file twice; only the first update out of Failed wins, and the loser is told to
+        // reload instead of duplicating. Claiming late also keeps a refused retry - a closed window,
+        // a missing file - from disturbing the Failed state it was found in.
+        var claimed = await db.Messages
+            .Where(x => x.Id == messageId && x.DeliveryStatus == DeliveryStatus.Failed)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(x => x.DeliveryStatus, DeliveryStatus.Pending)
+                    .SetProperty(x => x.FailureReason, (string?)null),
+                cancellationToken);
+
+        if (claimed == 0)
+        {
+            return Result.Failure<ConversationMessageResponse>(
+                Error.Conflict(ConversationErrors.Changed,
+                    "This message is already being resent; reload to see its current state."));
+        }
+
+        // The claim already wrote both of these to the row; this keeps the tracked entity in step,
+        // because the previous attempt's reason describes an outcome that is about to be replaced.
+        message.DeliveryStatus = DeliveryStatus.Pending;
         message.FailureReason = null;
 
         var result = await adapters.Get(conversation.Channel.Type).SendMediaAsync(

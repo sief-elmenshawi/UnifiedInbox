@@ -93,7 +93,7 @@ Main endpoints (`Authorization: Bearer <access token>`):
 | `POST` | `/api/channels` | Admin only. Body `{"type":"WhatsApp","displayName":"…","externalAccountId":"…","accessToken":"…"}`. |
 | `PUT` | `/api/channels/{id}` | Admin only. Omit a secret to keep the stored one. |
 | `DELETE` | `/api/channels/{id}` | Admin only. Disconnects the channel; nothing is deleted and history stays readable. |
-| `GET` | `/api/admin/webhook-events/failed?limit=50&before={id}` | Admin only. List poisoned/failed webhook deliveries. |
+| `GET` | `/api/admin/webhook-events/failed?page=0&pageSize=50` | Admin only. List poisoned/failed webhook deliveries. |
 | `POST` | `/api/admin/webhook-events/{id}/retry` | Admin only. Re-enqueue a failed webhook event for processing. |
 | `POST` | `/api/dev/simulate-inbound` | Development only, admin only. |
 

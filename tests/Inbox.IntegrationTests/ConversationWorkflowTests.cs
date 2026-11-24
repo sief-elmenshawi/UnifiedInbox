@@ -19,7 +19,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Hana Farouk", "Who is on duty?");
 
         var taken = await ConversationScenarios.ActionAsync(session.Client, conversation.Id, "take");
@@ -42,7 +42,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Rami Fathi", "Hello");
 
         await ConversationScenarios.ActionAsync(session.Client, conversation.Id, "take");
@@ -61,8 +61,8 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var first = await AgentScenarios.CreateAsync(admin.Client);
         var second = await AgentScenarios.CreateAsync(admin.Client);
-        var firstSession = await ApiClient.LoginAsync(factory, first.Email, first.TemporaryPassword);
-        var secondSession = await ApiClient.LoginAsync(factory, second.Email, second.TemporaryPassword);
+        var firstSession = await AgentScenarios.LoginAndSettleAsync(factory, first);
+        var secondSession = await AgentScenarios.LoginAndSettleAsync(factory, second);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Rania Zaki", "I need help now");
 
         // Both read the conversation as unassigned, then both try to claim it. RowVersion means the
@@ -97,8 +97,8 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
         var other = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
-        var otherSession = await ApiClient.LoginAsync(factory, other.Email, other.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
+        var otherSession = await AgentScenarios.LoginAndSettleAsync(factory, other);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Mona Saeed", "Hello");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -118,7 +118,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Karim Nabil", "Hello");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -152,7 +152,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
         var colleague = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Dina Aziz", "Please reassign me");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -171,7 +171,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
         var deactivated = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Amr Fouad", "Hello");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -199,7 +199,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var colleague = await AgentScenarios.CreateAsync(admin.Client);
         var claimant = await AgentScenarios.CreateAsync(admin.Client);
-        var claimantSession = await ApiClient.LoginAsync(factory, claimant.Email, claimant.TemporaryPassword);
+        var claimantSession = await AgentScenarios.LoginAndSettleAsync(factory, claimant);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, ConversationScenarios.UniqueName("Salma Idris"), "Hello");
 
         // An agent cannot allocate work to somebody else, and cannot hand over a thread it does not own:
@@ -290,7 +290,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
 
         // And the other way round: a resolved thread is not available work to allocate.
         var resolver = await AgentScenarios.CreateAsync(admin.Client);
-        var resolverSession = await ApiClient.LoginAsync(factory, resolver.Email, resolver.TemporaryPassword);
+        var resolverSession = await AgentScenarios.LoginAndSettleAsync(factory, resolver);
         await ConversationScenarios.ActionAsync(resolverSession.Client, conversation.Id, "take");
         await ConversationScenarios.ActionAsync(resolverSession.Client, conversation.Id, "resolve");
 
@@ -308,7 +308,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var colleague = await AgentScenarios.CreateAsync(admin.Client);
         var claimant = await AgentScenarios.CreateAsync(admin.Client);
-        var claimantSession = await ApiClient.LoginAsync(factory, claimant.Email, claimant.TemporaryPassword);
+        var claimantSession = await AgentScenarios.LoginAndSettleAsync(factory, claimant);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(
             admin.Client, ConversationScenarios.UniqueName("Hana Farouk"), "Mine or theirs?");
 
@@ -356,7 +356,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var colleague = await AgentScenarios.CreateAsync(admin.Client);
         var claimant = await AgentScenarios.CreateAsync(admin.Client);
-        var claimantSession = await ApiClient.LoginAsync(factory, claimant.Email, claimant.TemporaryPassword);
+        var claimantSession = await AgentScenarios.LoginAndSettleAsync(factory, claimant);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(
             admin.Client, ConversationScenarios.UniqueName("Lost Allocation"), "First come first served");
 
@@ -396,7 +396,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Tarek Jaber", "Thanks, bye");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -441,7 +441,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Omar Shafik", "Hello");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -460,7 +460,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Hoda Nour", "Thanks, bye");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -484,7 +484,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Rana Sobhy", "I need help");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -527,8 +527,8 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
         var other = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
-        var otherSession = await ApiClient.LoginAsync(factory, other.Email, other.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
+        var otherSession = await AgentScenarios.LoginAndSettleAsync(factory, other);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Yara Fathy", "Hello");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -572,7 +572,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
 
         var contactId = ConversationScenarios.NewExternalContactId();
         var (_, taken) = await ConversationScenarios.DeliverAsync(admin.Client, "Nermin Kaya", "Mine", externalContactId: contactId);
@@ -663,7 +663,7 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Nabil Fahmy", "Hello");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");
@@ -705,8 +705,8 @@ public sealed class ConversationWorkflowTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
         var joiner = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
-        var joinerSession = await ApiClient.LoginAsync(factory, joiner.Email, joiner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
+        var joinerSession = await AgentScenarios.LoginAndSettleAsync(factory, joiner);
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Yara Nabil", "Is anybody there?");
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");

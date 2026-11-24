@@ -148,6 +148,24 @@ internal static class AgentScenarios
         return new NewAgent(created.Id, created.Email, created.TemporaryPassword);
     }
 
+    /// <summary>
+    /// Signs a freshly created agent in and settles the forced password change, because the API
+    /// refuses every endpoint but the change itself until the temporary password is replaced. The
+    /// returned session is signed in with the chosen password, so its token is an ordinary one.
+    /// </summary>
+    public static async Task<Session> LoginAndSettleAsync(ApiFactory factory, NewAgent agent)
+    {
+        var temporary = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var chosen = ApiClient.NewPassword();
+
+        (await temporary.Client.PostAsync(
+            "/api/auth/change-password",
+            new ChangePasswordRequest(agent.TemporaryPassword, chosen)))
+            .EnsureSuccessStatusCode();
+
+        return await ApiClient.LoginAsync(factory, agent.Email, chosen);
+    }
+
     /// <summary>The agent id of the signed-in admin, needed by the "last admin" guard tests.</summary>
     public static async Task<Guid> AdminIdAsync(Session admin) => admin.Tokens.Agent.Id;
 

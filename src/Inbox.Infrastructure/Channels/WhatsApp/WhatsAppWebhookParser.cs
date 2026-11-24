@@ -75,6 +75,25 @@ public sealed class WhatsAppWebhookParser(TimeProvider clock, ILogger<WhatsAppWe
                         continue;
                     }
 
+                    // One batch can mix phone numbers when several share a Meta app, and the endpoint
+                    // resolved the channel (and the secret the signature was verified with) from the
+                    // first id it found. A change naming a different number was not verified for this
+                    // channel, so it is logged and skipped rather than stamped with this channel's id.
+                    var phoneNumberId = TryGet(value, "metadata", out var metadata)
+                        ? Text(metadata, "phone_number_id")
+                        : null;
+
+                    if (!string.IsNullOrWhiteSpace(phoneNumberId) &&
+                        !string.Equals(phoneNumberId, channel.ExternalAccountId, StringComparison.Ordinal))
+                    {
+                        logger.LogWarning(
+                            "Skipped a WhatsApp change for phone number id {PhoneNumberId} while processing channel {ChannelId}.",
+                            phoneNumberId,
+                            channel.Id);
+
+                        continue;
+                    }
+
                     ReadMessages(value, channel, events);
                     ReadStatuses(value, channel, events);
                     ReportEnvelopeErrors(value, channel);

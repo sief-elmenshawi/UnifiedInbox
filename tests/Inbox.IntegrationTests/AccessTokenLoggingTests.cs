@@ -62,8 +62,10 @@ public sealed class AccessTokenLoggingTests(ApiFactory factory)
     {
         // Serilog writes the file asynchronously, so a read taken too early misses lines that are on
         // their way. The negotiate and the long poll have to be here, or the assertion below gets to pass
-        // while the requests that carried the token are still unwritten.
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(20);
+        // while the requests that carried the token are still unwritten. The budget is generous because
+        // a shared CI runner can sit on this test for a while: a slow log line is a reason to wait, and
+        // only its absence after all that time is a failure.
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(90);
 
         while (DateTimeOffset.UtcNow < deadline)
         {
@@ -75,7 +77,7 @@ public sealed class AccessTokenLoggingTests(ApiFactory factory)
                 return;
             }
 
-            await Task.Delay(200);
+            await Task.Delay(250);
         }
 
         throw new XunitException("The hub requests were never written to the test log, so nothing was proven.");

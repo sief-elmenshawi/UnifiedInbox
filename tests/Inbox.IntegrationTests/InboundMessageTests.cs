@@ -130,7 +130,7 @@ public sealed class InboundMessageTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
 
         var response = await session.Client.PostAsync(
             "/api/dev/simulate-inbound",
@@ -204,7 +204,7 @@ public sealed class InboundMessageTests(ApiFactory factory)
         var (_, conversation) = await ConversationScenarios.DeliverAsync(admin.Client, "Fares Kamel", "Are you open?");
 
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
 
         var failed = await session.Client.ReadAsync<ConversationMessageResponse>(
             await session.Client.PostAsync(

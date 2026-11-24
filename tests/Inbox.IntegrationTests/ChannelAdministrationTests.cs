@@ -98,7 +98,7 @@ public sealed class ChannelAdministrationTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var agentSession = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var agentSession = await AgentScenarios.LoginAndSettleAsync(factory, agent);
         var (channel, _) = await admin.Client.ReadCreatedAsync<ChannelResponse>(
             await admin.Client.PostAsync("/api/channels", Request("WhatsApp", "Main")));
 

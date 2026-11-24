@@ -75,6 +75,35 @@ public sealed class WhatsAppWebhookParserTests
     }
 
     [Fact]
+    public void A_change_for_a_different_phone_number_is_skipped()
+    {
+        // Meta can batch several phone numbers of one app into a single delivery, while the endpoint
+        // resolves the channel - and verifies the signature - for the first id it finds. A change
+        // naming another number must not be recorded against this channel.
+        var body = """
+        {
+          "object": "whatsapp_business_account",
+          "entry": [
+            { "changes": [{ "field": "messages", "value": {
+              "metadata": { "phone_number_id": "PHONE_NUMBER_ID" },
+              "messages": [{ "from": "96550001111", "id": "wamid.OURS", "type": "text", "text": { "body": "for us" } }]
+            } }] },
+            { "changes": [{ "field": "messages", "value": {
+              "metadata": { "phone_number_id": "SOME_OTHER_NUMBER" },
+              "messages": [{ "from": "96550002222", "id": "wamid.NOT_OURS", "type": "text", "text": { "body": "for someone else" } }]
+            } }] }
+          ]
+        }
+        """;
+
+        var events = CreateParser().Parse(body, Channel);
+
+        var kept = events.Should().ContainSingle().Subject;
+        kept.ExternalMessageId.Should().Be("wamid.OURS");
+        kept.ChannelId.Should().Be(Channel.Id);
+    }
+
+    [Fact]
     public void Media_is_labelled_so_the_conversation_preview_is_not_empty()
     {
         var events = CreateParser().Parse(Fixtures.Read("whatsapp-image-message.json"), Channel);

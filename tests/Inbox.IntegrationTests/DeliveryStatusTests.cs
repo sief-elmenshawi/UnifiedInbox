@@ -23,7 +23,7 @@ public sealed class DeliveryStatusTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var (channel, conversation) = await WhatsAppScenarios.DeliverAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
 
         var tab = await HubScenarios.OpenTabAsync(factory, session);
         await using (tab)
@@ -66,7 +66,7 @@ public sealed class DeliveryStatusTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var (channel, conversation) = await WhatsAppScenarios.DeliverAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
         var message = await ReplyAsync(session.Client, conversation.Id);
 
         await WhatsAppScenarios.PostStatusAsync(factory, channel, "whatsapp-status-failed.json", message.ExternalMessageId!);
@@ -85,7 +85,7 @@ public sealed class DeliveryStatusTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var (channel, conversation) = await WhatsAppScenarios.DeliverAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
         var message = await ReplyAsync(session.Client, conversation.Id);
 
         await WhatsAppScenarios.PostStatusAsync(factory, channel, "whatsapp-status-delivered.json", message.ExternalMessageId!);
@@ -105,7 +105,7 @@ public sealed class DeliveryStatusTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var (channel, conversation) = await WhatsAppScenarios.DeliverAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
         var message = await ReplyAsync(session.Client, conversation.Id);
 
         await WhatsAppScenarios.PostStatusAsync(factory, channel, "whatsapp-status-read.json", message.ExternalMessageId!);
@@ -123,7 +123,7 @@ public sealed class DeliveryStatusTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var (channel, conversation) = await WhatsAppScenarios.DeliverAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
         var message = await ReplyAsync(session.Client, conversation.Id);
 
         await WhatsAppScenarios.PostStatusAsync(factory, channel, "whatsapp-status-delivered.json", message.ExternalMessageId!);
@@ -160,7 +160,7 @@ public sealed class DeliveryStatusTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var (channel, conversation) = await WhatsAppScenarios.DeliverAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
 
         // The provider's id is decided before the send is issued, and the send is held at the provider, so
         // the "delivered" webhook below lands in the window where the message row exists but its id does
@@ -197,7 +197,7 @@ public sealed class DeliveryStatusTests(ApiFactory factory)
         var (channel, conversation) = await WhatsAppScenarios.DeliverAsync(factory);
         var other = await WhatsAppScenarios.ConnectAsync(admin.Client);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
         var message = await ReplyAsync(session.Client, conversation.Id);
 
         // Two channels can both hold a message with the same provider id; the phone number id decides

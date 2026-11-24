@@ -295,8 +295,8 @@ var response = await admin.PostMultipartAsync(
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var owner = await AgentScenarios.CreateAsync(admin.Client);
         var joiner = await AgentScenarios.CreateAsync(admin.Client);
-        var ownerSession = await ApiClient.LoginAsync(factory, owner.Email, owner.TemporaryPassword);
-        var joinerSession = await ApiClient.LoginAsync(factory, joiner.Email, joiner.TemporaryPassword);
+        var ownerSession = await AgentScenarios.LoginAndSettleAsync(factory, owner);
+        var joinerSession = await AgentScenarios.LoginAndSettleAsync(factory, joiner);
         var (channel, conversation) = await WhatsAppScenarios.DeliverAsync(factory);
 
         await ConversationScenarios.ActionAsync(ownerSession.Client, conversation.Id, "take");

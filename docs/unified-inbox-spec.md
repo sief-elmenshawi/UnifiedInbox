@@ -508,7 +508,7 @@ Viewers are tracked in a thread-safe in-memory store (`ConcurrentDictionary`) ke
 **Status: done.** Decisions taken while building it:
 
 - The simulator is mapped at `/api/dev/simulate-inbound` (the `/api` prefix matches every other endpoint), is removed from MVC outside Development by `DevOnlyControllerFeatureProvider`, and requires an admin token.
-- It answers `202 Accepted` once queued; `InboundProcessorWorker` stores the message. The queue is an in-memory bounded `Channel` with `DropOldest`, so a burst can never block the caller.
+- It answers `202 Accepted` once queued; `InboundProcessorWorker` stores the message. The queue is the same durable webhook-events outbox the real providers use, so a simulated message survives a restart exactly like a verified one.
 - Idempotency is enforced by the unique index on `(ChannelId, ExternalMessageId)`, with a pre-check and one retry; the pre-check alone would not survive two workers racing.
 - Taking a conversation you already own returns `200` (the UI fires it from two places); taking one owned by anyone else returns `409 conversation.already_taken` — **including for admins**, who use `transfer` so the event history never pretends nobody was working on it.
 - `resolve` keeps the assignee so `reopen` hands the thread back; reopening releases it if the owner has been deactivated.

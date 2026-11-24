@@ -136,6 +136,6 @@ public sealed class AgentSessionEndTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var created = await AgentScenarios.CreateAsync(admin.Client);
 
-        return await ApiClient.LoginAsync(factory, created.Email, created.TemporaryPassword);
+        return await AgentScenarios.LoginAndSettleAsync(factory, created);
     }
 }

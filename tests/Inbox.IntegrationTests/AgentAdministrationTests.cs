@@ -76,7 +76,7 @@ public sealed class AgentAdministrationTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var agentSession = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var agentSession = await AgentScenarios.LoginAndSettleAsync(factory, agent);
 
         var create = await agentSession.Client.PostAsync(
             "/api/agents",
@@ -174,7 +174,7 @@ public sealed class AgentAdministrationTests(ApiFactory factory)
     {
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
-        var session = await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
 
         (await session.Client.PutAsync("/api/agents/me/presence", new SetPresenceRequest("Away")))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -186,6 +186,35 @@ public sealed class AgentAdministrationTests(ApiFactory factory)
 
         (await session.Client.PutAsync("/api/agents/me/presence", new SetPresenceRequest("Dozing")))
             .StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task A_role_change_ends_the_old_token()
+    {
+        var admin = await ApiClient.LoginAsAdminAsync(factory);
+        var agent = await AgentScenarios.CreateAsync(admin.Client);
+        var session = await AgentScenarios.LoginAndSettleAsync(factory, agent);
+
+        // Sanity: the token works before the change.
+        (await session.Client.Http.GetAsync("/api/agents/me")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await admin.Client.PutAsync(
+                $"/api/agents/{agent.Id}",
+                new UpdateAgentRequest("Test Agent", "Admin")))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // The token still says "Agent", and the API checks the account rather than trusting it:
+        // the old role stops working on the next request instead of when the token expires.
+        var stale = await session.Client.Http.GetAsync("/api/agents/me");
+        stale.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        // The refresh token is minted from the current account, so the client recovers on its own.
+        var refreshed = await ApiClient.Anonymous(factory).PostAsync(
+            "/api/auth/refresh",
+            new RefreshRequest(session.Tokens.RefreshToken));
+        refreshed.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ApiClient.Anonymous(factory).ReadAsync<AuthTokenResponse>(refreshed))
+            .Agent.Role.Should().Be("Admin");
     }
 
     [Fact]

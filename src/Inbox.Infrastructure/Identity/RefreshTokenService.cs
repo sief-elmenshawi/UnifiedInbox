@@ -51,11 +51,15 @@ public sealed class RefreshTokenService(
     }
 
     public Task<RefreshToken?> FindAsync(string token, CancellationToken cancellationToken = default) =>
-        db.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == SecureToken.Hash(token), cancellationToken);
+        // Untracked on purpose: rotation claims the row with a conditional update of its own, and a
+        // tracked entity's stale RevokedAtUtc must never be what decides that.
+        db.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(x => x.TokenHash == SecureToken.Hash(token), cancellationToken);
 
     /// <summary>
-    /// Revokes the presented token and issues its replacement in the same transaction, so a crash
-    /// can never leave the caller without a usable token or with two valid ones.
+    /// Revokes the presented token and issues its replacement atomically. The claim is a conditional
+    /// update - "revoke this row only if it is still unrevoked" - so two rotations of the same token
+    /// cannot both succeed: the loser affected zero rows, which means the token was used twice, and
+    /// a token used twice is treated as leaked and its whole family is revoked.
     /// </summary>
     public async Task<Result<(string Token, DateTimeOffset ExpiresAtUtc)>> RotateAsync(
         RefreshToken current,
@@ -78,17 +82,32 @@ public sealed class RefreshTokenService(
         }
 
         var newToken = SecureToken.Create();
+        var newTokenHash = SecureToken.Hash(newToken);
         var expiresAt = now.Add(options.Value.RefreshTokenLifetime);
 
-        current.RevokedAtUtc = now.UtcDateTime;
-        current.RevokedReason = ReasonRotated;
-        current.ReplacedByTokenHash = SecureToken.Hash(newToken);
+        // The race this settles is real: two requests carrying the same token can both pass the
+        // checks above, and a read-then-write rotation would mint a successor for each of them.
+        var claimed = await db.RefreshTokens
+            .Where(x => x.Id == current.Id && x.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.RevokedAtUtc, now.UtcDateTime)
+                .SetProperty(x => x.RevokedReason, ReasonRotated)
+                .SetProperty(x => x.ReplacedByTokenHash, newTokenHash), cancellationToken);
+
+        if (claimed == 0)
+        {
+            // Somebody else rotated this token first. Whether that was a leak or a client retrying
+            // after a lost response, the safe answer is the same one reuse detection already gives.
+            await RevokeFamilyAsync(current.FamilyId, ReasonReuseDetected, cancellationToken);
+            return Result.Failure<(string, DateTimeOffset)>(
+                Error.Unauthorized("auth.refresh_token_reuse", "This refresh token has already been used. Please sign in again."));
+        }
 
         db.RefreshTokens.Add(new RefreshToken
         {
             Id = Guid.NewGuid(),
             AgentId = current.AgentId,
-            TokenHash = SecureToken.Hash(newToken),
+            TokenHash = newTokenHash,
             FamilyId = current.FamilyId,
             CreatedAtUtc = now.UtcDateTime,
             ExpiresAtUtc = expiresAt.UtcDateTime
@@ -106,10 +125,15 @@ public sealed class RefreshTokenService(
             return;
         }
 
-        refreshToken.RevokedAtUtc = clock.GetUtcNow().UtcDateTime;
-        refreshToken.RevokedReason = reason;
+        // The entity handed in is untracked (see FindAsync), so the revocation is a conditional
+        // update rather than a change-tracked save.
+        var now = clock.GetUtcNow().UtcDateTime;
 
-        await db.SaveChangesAsync(cancellationToken);
+        await db.RefreshTokens
+            .Where(x => x.Id == refreshToken.Id && x.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.RevokedAtUtc, now)
+                .SetProperty(x => x.RevokedReason, reason), cancellationToken);
     }
 
     public async Task RevokeFamilyAsync(Guid familyId, string reason, CancellationToken cancellationToken = default)

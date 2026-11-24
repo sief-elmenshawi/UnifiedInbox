@@ -131,6 +131,10 @@ services.AddScoped<IAttachmentsService, AttachmentsService>();
         services.AddSingleton<IInboundWakeupSignal, InboundWakeupSignal>();
         services.AddHostedService<InboundProcessorWorker>();
 
+        // Settles sends that never got an outcome - a crash between storing the message and the
+        // provider answering leaves the row Pending forever without it. It marks, never resends.
+        services.AddHostedService<OutboundReconciliationWorker>();
+
         // Retention, validated on start: a misconfigured value that silently became "purge nothing" or
         // "purge everything" would be discovered by the disk, months later. The cross-field rule is the
         // one that matters - failures must outlive successes, or an operator's queue would be aged out

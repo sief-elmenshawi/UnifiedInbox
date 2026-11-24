@@ -101,7 +101,7 @@ public sealed class WebhookRetentionTests(ApiFactory factory)
 
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var created = await AgentScenarios.CreateAsync(admin.Client);
-        var agent = await ApiClient.LoginAsync(factory, created.Email, created.TemporaryPassword);
+        var agent = await AgentScenarios.LoginAndSettleAsync(factory, created);
 
         // These rows describe other people's conversations, and the reasons can quote what a provider
         // sent. It is an operator's view, not an agent's.

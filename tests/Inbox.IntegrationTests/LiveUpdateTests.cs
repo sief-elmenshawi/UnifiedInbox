@@ -257,6 +257,6 @@ public sealed class LiveUpdateTests(ApiFactory factory)
         var admin = await ApiClient.LoginAsAdminAsync(factory);
         var agent = await AgentScenarios.CreateAsync(admin.Client);
 
-        return await ApiClient.LoginAsync(factory, agent.Email, agent.TemporaryPassword);
+        return await AgentScenarios.LoginAndSettleAsync(factory, agent);
     }
 }

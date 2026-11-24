@@ -1,6 +1,7 @@
 using System.Net;
 using FluentAssertions;
 using Inbox.Application.Conversations;
+using Inbox.Domain.Enums;
 using Inbox.Infrastructure.Persistence;
 using Inbox.IntegrationTests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -146,6 +147,39 @@ public sealed class RetryMessageTests
         (await ApiClient.ReadProblemAsync(retry)).ErrorCode.Should().Be("conversation.window_closed");
 
         channel.Uploads.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Two_retries_at_the_same_time_send_once()
+    {
+        var admin = (await ApiClient.LoginAsAdminAsync(factory)).Client;
+        var (channel, conversation) = await WhatsAppScenarios.DeliverAsync(factory);
+
+        StubGraph.Handler.FailNext();
+
+        var failed = await SendAsync(admin, conversation.Id);
+        failed.DeliveryStatus.Should().Be("Failed");
+
+        // The retry claim is atomic, so exactly one of the pair reaches the provider; the loser is
+        // told the state moved under it rather than handing the customer a second copy of the file.
+        var first = admin.PostAsync($"/api/messages/{failed.Id}/retry");
+        var second = admin.PostAsync($"/api/messages/{failed.Id}/retry");
+
+        var responses = await Task.WhenAll(first, second);
+
+        responses.Count(x => x.StatusCode == HttpStatusCode.OK).Should().Be(1);
+        // The loser meets the claim (409) if it read the row before the winner claimed it, or the
+        // guard (422) if it only arrived after the send had already succeeded - either way it is a
+        // refusal, never a second send.
+        responses.Count(x => x.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.UnprocessableEntity)
+            .Should().Be(1);
+
+        channel.Sends.Should().HaveCount(1, "the lost race is a refused retry, not a duplicate send");
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Messages.SingleAsync(x => x.Id == failed.Id)).DeliveryStatus
+            .Should().Be(DeliveryStatus.Sent);
     }
 
     [Fact]

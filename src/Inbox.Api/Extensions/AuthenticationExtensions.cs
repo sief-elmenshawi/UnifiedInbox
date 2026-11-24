@@ -112,9 +112,11 @@ public static class AuthenticationExtensions
     }
 
     /// <summary>
-    /// A deactivated agent or a reset password must take effect immediately instead of waiting for the
-    /// access token to expire. One indexed lookup per request is an acceptable price for an
-    /// internal tool with ~10 users; a short-lived cache would be the next step if that changed.
+    /// A token is checked against the account on every request, not only at login: a deactivated
+    /// agent, a role that no longer matches, or a temporary password that was never replaced all take
+    /// effect immediately instead of waiting for the access token to expire. One indexed lookup per
+    /// request is an acceptable price for an internal tool with ~10 users; a short-lived cache would
+    /// be the next step if that changed.
     /// </summary>
     private static async Task ValidateAgentIsStillActiveAsync(TokenValidatedContext context)
     {
@@ -128,13 +130,50 @@ public static class AuthenticationExtensions
 
         var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
 
-        var isActive = await db.Agents
+        var account = await db.Agents
             .AsNoTracking()
-            .AnyAsync(x => x.Id == agentId && x.IsActive, context.HttpContext.RequestAborted);
+            .Where(x => x.Id == agentId)
+            .Select(x => new { x.IsActive, x.MustChangePassword, x.Role })
+            .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
 
-        if (!isActive)
+        if (account is null || !account.IsActive)
         {
             context.Fail("The account is no longer active.");
+            return;
+        }
+
+        // The role is compared with the database rather than trusted from the token, so a role change
+        // stops the old token on its next request instead of up to fifteen minutes later. The client
+        // recovers with its refresh token, which is minted from the current account.
+        var tokenRole = context.Principal?.FindFirst(AccessTokenService.RoleClaim)?.Value;
+
+        if (!string.Equals(tokenRole, account.Role.ToString(), StringComparison.Ordinal))
+        {
+            context.Fail("The session is stale. Please sign in again.");
+            return;
+        }
+
+        // The must-change flag is compared the same way, in both directions: an admin reset marks the
+        // account and kills tokens minted before it, and a completed change kills the token the
+        // temporary password was used with. What is left is the one request that has to work.
+        var tokenMustChange = string.Equals(
+            context.Principal?.FindFirst(AccessTokenService.MustChangePasswordClaim)?.Value,
+            "true",
+            StringComparison.Ordinal);
+
+        if (tokenMustChange != account.MustChangePassword)
+        {
+            context.Fail("The session is stale. Please sign in again.");
+            return;
+        }
+
+        // A temporary password is a way to reach the change form, not an API pass: until it is
+        // replaced, the only endpoint the token may call is the one that replaces it.
+        if (account.MustChangePassword &&
+            !context.HttpContext.Request.Path.StartsWithSegments(
+                "/api/auth/change-password", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Fail("The temporary password must be changed before the inbox can be used.");
         }
     }
 }
