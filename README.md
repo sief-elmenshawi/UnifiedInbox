@@ -1,7 +1,10 @@
 # Unified Inbox — API
 
-Internal shared-inbox tool for a single company: WhatsApp, Instagram and Facebook conversations from one
-dashboard. Backend is ASP.NET Core 8; the Angular dashboard is added in a later phase.
+[![CI](https://github.com/sief-elmenshawi/UnifiedInbox/actions/workflows/ci.yml/badge.svg)](https://github.com/sief-elmenshawi/UnifiedInbox/actions/workflows/ci.yml)
+
+Internal shared-inbox tool for a single company: every customer conversation in one dashboard.
+WhatsApp (Cloud API) is connected today; Instagram and Facebook are modelled in the domain and land
+in a later phase of the spec. Backend is ASP.NET Core 8; the Angular dashboard is added in a later phase.
 
 Full requirements and design decisions live in [`docs/unified-inbox-spec.md`](docs/unified-inbox-spec.md).
 
@@ -77,11 +80,34 @@ The endpoint returns `202 Accepted` as soon as the message is queued; the backgr
 a moment later. Text starting with `/fail` makes an outbound reply fail on purpose, so the failed
 delivery path can be seen in the message history.
 
-Main endpoints (`Authorization: Bearer <access token>`):
+## API overview
+
+Authentication (`/api/auth`, no token needed for the first two):
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| `GET` | `/api/conversations?filter=all\|unassigned\|mine\|resolved` | Agent list, cursor paginated, `search` matches name and preview. |
+| `POST` | `/api/auth/login` | Body `{"email":"…","password":"…"}`; returns the access token (15 min), a rotating refresh token and the agent profile. |
+| `POST` | `/api/auth/refresh` | Body `{"refreshToken":"…"}`; rotates the refresh token on every use - presenting one twice revokes the whole session family. |
+| `POST` | `/api/auth/change-password` | Signed in. Body `{"currentPassword":"…","newPassword":"…"}`; revokes every existing session. |
+| `POST` | `/api/auth/logout` | Signed in. Revokes the caller's refresh tokens. |
+
+Agents (`/api/agents`):
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/agents` | Every signed-in agent can list accounts (the transfer dialog needs it). |
+| `GET` | `/api/agents/me` | The caller's own profile and presence. |
+| `POST` | `/api/agents` | Admin only. Creates an account with a temporary password, returned once; the new agent must change it on first sign-in. |
+| `PUT` | `/api/agents/{id}` | Admin only. Rename or change the role (`Admin`/`Agent`); the last active admin cannot be demoted. |
+| `POST` | `/api/agents/{id}/activate\|deactivate` | Admin only. Deactivating drops the account's live hub connections immediately. |
+| `POST` | `/api/agents/{id}/reset-password` | Admin only. New temporary password, existing sessions revoked. |
+| `PUT` | `/api/agents/me/presence` | Body `{"presenceStatus":"Online"\|"Away"\|"Offline"}`. |
+
+Conversations and messaging:
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/conversations?filter=all\|unassigned\|mine\|resolved` | Agent list, cursor paginated (`pageSize`, `cursor`), `search` matches name and preview, `channel` narrows to one channel. |
 | `GET` | `/api/conversations/{id}` | Conversation plus its event history. |
 | `GET` | `/api/conversations/{id}/messages?pageSize=50&before={messageId}` | Newest first. |
 | `POST` | `/api/conversations/{id}/take\|release\|transfer\|resolve\|reopen\|read` | `transfer` body: `{"targetAgentId":"…"}`. Admin only when the thread is unassigned — that records an `Assigned` event, not a `Transferred` one. |
@@ -89,11 +115,16 @@ Main endpoints (`Authorization: Bearer <access token>`):
 | `POST` | `/api/messages/{messageId}/retry` | Resend a failed outbound media message: every guard of a fresh send runs again and only the delivery status changes. |
 | `POST` | `/api/conversations/{id}/template-messages` | Body `{"name":"follow_up_quote","languageCode":"en_US","bodyParameters":["Amir"]}`; allowed even when the 24-hour window is closed. |
 | `GET` | `/api/attachments/{attachmentId}` | The stored file behind an attachment, served with the type its bytes were verified to have. `410` with the reason when the file was refused on arrival or is not kept. |
+
+Channels and administration:
+
+| Method | Path | Notes |
+| --- | --- | --- |
 | `GET` | `/api/channels` | Admin only. Secrets are never returned, only whether they are set. |
 | `POST` | `/api/channels` | Admin only. Body `{"type":"WhatsApp","displayName":"…","externalAccountId":"…","accessToken":"…"}`. |
 | `PUT` | `/api/channels/{id}` | Admin only. Omit a secret to keep the stored one. |
 | `DELETE` | `/api/channels/{id}` | Admin only. Disconnects the channel; nothing is deleted and history stays readable. |
-| `GET` | `/api/admin/webhook-events/failed?page=0&pageSize=50` | Admin only. List poisoned/failed webhook deliveries. |
+| `GET` | `/api/admin/webhook-events/failed?page=0&pageSize=50` | Admin only. List poisoned/failed webhook deliveries, newest first. |
 | `POST` | `/api/admin/webhook-events/{id}/retry` | Admin only. Re-enqueue a failed webhook event for processing. |
 | `POST` | `/api/dev/simulate-inbound` | Development only, admin only. |
 
